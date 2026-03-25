@@ -349,6 +349,50 @@ public sealed class NfsV3Client : IAsyncDisposable
         return new LookupDirResult(NfsStatus.Ok, handle, objAttrs, dirWcc);
     }
 
+    // ── Procedure 11: MKNOD ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// Creates a special device node (block device, character device, socket, or FIFO)
+    /// in the given directory. Most servers restrict this to the root user.
+    /// </summary>
+    public async Task<LookupDirResult> MkNodAsync(
+        NfsFileHandle parentHandle,
+        string name,
+        NfsFileType type,
+        NfsSettableAttributes attrs,
+        uint rdevMajor = 0,
+        uint rdevMinor = 0,
+        CancellationToken ct = default)
+    {
+        var r = await CallAsync(NfsV3Procedures.MkNod, w =>
+        {
+            parentHandle.Write(w);
+            w.WriteString(name);
+            w.WriteUInt32((uint)type);
+
+            if (type == NfsFileType.CharDevice || type == NfsFileType.BlockDevice)
+            {
+                attrs.Write(w);
+                w.WriteUInt32(rdevMajor);
+                w.WriteUInt32(rdevMinor);
+            }
+            else if (type == NfsFileType.Socket || type == NfsFileType.Fifo)
+            {
+                attrs.Write(w);
+            }
+        }, ct).ConfigureAwait(false);
+
+        var status   = (NfsStatus)r.ReadUInt32();
+        var handle   = r.ReadOptional(NfsFileHandle.Read);
+        var objAttrs = r.ReadOptional(NfsFileAttributes.Read);
+        var dirWcc   = WccData.Read(r);
+
+        if (status != NfsStatus.Ok)
+            throw new NfsException(status);
+
+        return new LookupDirResult(NfsStatus.Ok, handle, objAttrs, dirWcc);
+    }
+
     // ── Procedure 12: REMOVE ──────────────────────────────────────────────────
 
     /// <summary>Removes a file from a directory. The file must not be a directory.</summary>
@@ -429,7 +473,7 @@ public sealed class NfsV3Client : IAsyncDisposable
     /// pointing to the same inode as <paramref name="fileHandle"/>.
     /// Both handles must refer to objects on the same server file system.
     /// </summary>
-    public async Task<(WccData FileWcc, WccData ParentWcc)> LinkAsync(
+    public async Task<(NfsFileAttributes? FileAttrs, WccData ParentWcc)> LinkAsync(
         NfsFileHandle fileHandle,
         NfsFileHandle parentDir,
         string linkName,
@@ -443,13 +487,13 @@ public sealed class NfsV3Client : IAsyncDisposable
         }, ct).ConfigureAwait(false);
 
         var status    = (NfsStatus)r.ReadUInt32();
-        var fileWcc   = WccData.Read(r);
-        var parentWcc = WccData.Read(r);
+        var fileAttrs = r.ReadOptional(NfsFileAttributes.Read); // post_op_attr
+        var parentWcc = WccData.Read(r);                        // wcc_data
 
         if (status != NfsStatus.Ok)
             throw new NfsException(status);
 
-        return (fileWcc, parentWcc);
+        return (fileAttrs, parentWcc);
     }
 
     // ── Procedure 16: READDIR ─────────────────────────────────────────────────
@@ -554,6 +598,71 @@ public sealed class NfsV3Client : IAsyncDisposable
             FreeFiles:        r.ReadUInt64(),
             AvailableFiles:   r.ReadUInt64(),
             InvariantSeconds: r.ReadUInt32());
+    }
+
+    // ── Procedure 19: FSINFO ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// Returns static filesystem information including maximum read/write sizes,
+    /// preferred transfer sizes, and filesystem capabilities.
+    /// </summary>
+    public async Task<FsInfoResult> FsInfoAsync(
+        NfsFileHandle handle,
+        CancellationToken ct = default)
+    {
+        var r = await CallAsync(NfsV3Procedures.FsInfo, w => handle.Write(w), ct)
+                     .ConfigureAwait(false);
+
+        var status = (NfsStatus)r.ReadUInt32();
+        var attrs  = r.ReadOptional(NfsFileAttributes.Read);
+
+        if (status != NfsStatus.Ok)
+            throw new NfsException(status);
+
+        return new FsInfoResult(
+            Status:       NfsStatus.Ok,
+            Attributes:   attrs,
+            RtMax:        r.ReadUInt32(),
+            RtPref:       r.ReadUInt32(),
+            RtMult:       r.ReadUInt32(),
+            WtMax:        r.ReadUInt32(),
+            WtPref:       r.ReadUInt32(),
+            WtMult:       r.ReadUInt32(),
+            DtPref:       r.ReadUInt32(),
+            MaxFileSize:  r.ReadUInt64(),
+            TimeDelta:    NfsTime.Read(r),
+            Properties:   r.ReadUInt32());
+    }
+
+    // ── Procedure 20: PATHCONF ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// Returns POSIX pathconf(2) information for the filesystem containing
+    /// the given file handle. Includes max link count, max name length,
+    /// and behavior flags (case sensitivity, chown restrictions, etc.).
+    /// </summary>
+    public async Task<PathConfResult> PathConfAsync(
+        NfsFileHandle handle,
+        CancellationToken ct = default)
+    {
+        var r = await CallAsync(NfsV3Procedures.PathConf, w => handle.Write(w), ct)
+                     .ConfigureAwait(false);
+
+        var status = (NfsStatus)r.ReadUInt32();
+        var attrs  = r.ReadOptional(NfsFileAttributes.Read);
+
+        if (status != NfsStatus.Ok)
+            throw new NfsException(status);
+
+        return new PathConfResult(
+            Status:          NfsStatus.Ok,
+            Attributes:      attrs,
+            LinkMax:         r.ReadUInt32(),
+            NameMax:         r.ReadUInt32(),
+            NoTrunc:         r.ReadBool(),
+            ChownRestricted: r.ReadBool(),
+            CaseInsensitive: r.ReadBool(),
+            CasePreserving:  r.ReadBool());
     }
 
     // ── Procedure 21: COMMIT ──────────────────────────────────────────────────

@@ -19,6 +19,7 @@ public enum NfsStatus : uint
     AccessDenied   = 13,   // EACCES
     FileExists     = 17,   // EEXIST
     CrossDeviceLink = 18,  // EXDEV
+    NoDevice       = 19,   // ENODEV
     NotDirectory   = 20,   // ENOTDIR
     IsDirectory    = 21,   // EISDIR
     InvalidArgument = 22,  // EINVAL
@@ -436,3 +437,13 @@ public enum FsProperties : uint
     HomogenousFs = 0x0008,
     CanSetTime  = 0x0010
 }
+
+public sealed record PathConfResult(
+    NfsStatus          Status,
+    NfsFileAttributes? Attributes,
+    uint  LinkMax,
+    uint  NameMax,
+    bool  NoTrunc,
+    bool  ChownRestricted,
+    bool  CaseInsensitive,
+    bool  CasePreserving);

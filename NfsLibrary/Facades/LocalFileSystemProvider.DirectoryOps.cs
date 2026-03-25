@@ -4,7 +4,7 @@ using NfsLibrary.Nfs.V3;
 namespace NfsLibrary.Facades;
 
 /// <summary>
-/// Directory operations: CREATE, MKDIR, SYMLINK, REMOVE, RMDIR, RENAME, READDIR, READDIRPLUS.
+/// Directory operations: CREATE, MKDIR, SYMLINK, MKNOD, LINK, REMOVE, RMDIR, RENAME, READDIR, READDIRPLUS.
 /// </summary>
 public sealed partial class LocalFileSystemProvider
 {
@@ -94,6 +94,31 @@ public sealed partial class LocalFileSystemProvider
         return Task.FromResult(new LookupDirResult(
             NfsStatus.Ok, CreateHandleForPath(linkPath), GetAttrs(linkPath),
             new WccData { After = GetAttrs(parentPath) }));
+    }
+
+    public Task<(NfsFileAttributes? FileAttrs, WccData ParentWcc)> LinkAsync(
+        NfsFileHandle fileHandle, NfsFileHandle parentHandle, string linkName,
+        CancellationToken ct = default)
+    {
+        var filePath   = ResolvePath(fileHandle);
+        var parentPath = ResolvePath(parentHandle);
+        var linkPath   = SafeCombine(parentPath, linkName);
+
+        File.CreateHardLink(linkPath, filePath);
+
+        return Task.FromResult<(NfsFileAttributes?, WccData)>((
+            GetAttrs(filePath),
+            new WccData { After = GetAttrs(parentPath) }));
+    }
+
+    public Task<LookupDirResult> MkNodAsync(NfsFileHandle parentHandle, string name,
+        NfsFileType type, NfsSettableAttributes attrs,
+        uint rdevMajor = 0, uint rdevMinor = 0,
+        CancellationToken ct = default)
+    {
+        // Creating special device nodes requires mknod(2) which is not portable and
+        // requires root privileges. Return NotSupported for safety.
+        throw new NfsException(NfsStatus.NotSupported, "MKNOD is not supported by this provider.");
     }
 
     public Task<WccData> RemoveAsync(NfsFileHandle directoryHandle, string name,
