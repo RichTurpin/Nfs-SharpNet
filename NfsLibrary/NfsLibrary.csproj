@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Build settings -->
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Library</OutputType>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <Optimize>true</Optimize>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <!-- Assembly identity -->
+    <AssemblyName>NfsLibrary</AssemblyName>
+    <RootNamespace>NfsLibrary</RootNamespace>
+
+    <!-- NuGet package identity -->
+    <PackageId>NfsLibrary</PackageId>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+
+    <!-- NuGet metadata -->
+    <Authors>Your Name</Authors>
+    <Company>Your Company</Company>
+    <Description>Pure C#/.NET 10 implementation of ONC/RPC (RFC 5531) plus NFS v2 (RFC 1094) and v3 (RFC 1813) client/server protocols. Zero dependencies. Select NFS v2 or v3 at runtime via the NfsVersion enum.</Description>
+    <Copyright>Copyright (c) 2025 Your Name</Copyright>
+    <PackageTags>nfs;nfsv2;nfsv3;rpc;oncrpc;xdr;network;filesystem</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/yourorg/NfsLibrary</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/yourorg/NfsLibrary</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <!-- Symbol package for debuggability (produces .snupkg alongside .nupkg) -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+
+    <!-- Pack: run 'dotnet pack -c Release' to generate ./nupkg/NfsLibrary.1.0.0.nupkg -->
+    <IsPackable>true</IsPackable>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <PackageOutputPath>./nupkg</PackageOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="9.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Include README.md as the package description page on NuGet.org -->
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

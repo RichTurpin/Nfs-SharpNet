@@ -1,0 +1,20 @@
+# Build artefacts — always regenerated inside the container
+**/bin/
+**/obj/
+**/nupkg/
+
+# Test result files from previous local runs
+test-results/
+
+# Git metadata — not needed in the image
+.git/
+.gitignore
+
+# IDE files
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Zip artefacts
+*.zip

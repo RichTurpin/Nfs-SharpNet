@@ -1,0 +1,24 @@
+services:
+
+  # Run the full test suite and print results to stdout.
+  # Usage:  docker compose run --rm test
+  test:
+    build:
+      context: .
+      target: test          # stop at the test stage — no need to go further
+    # Mount a host directory to retrieve the TRX result file after the run.
+    # Remove this volume if you don't need the file, e.g. in CI where you
+    # capture stdout instead.
+    volumes:
+      - ./test-results:/test-results
+    # Containers are isolated by default — no network access is needed or used.
+    network_mode: none
+
+  # Build only (no tests).  Useful for a quick compile check.
+  # Usage:  docker compose run --rm build
+  build:
+    build:
+      context: .
+      target: build
+    command: echo "Build successful."
+    network_mode: none

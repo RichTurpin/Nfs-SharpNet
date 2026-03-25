@@ -1,0 +1,21 @@
+# Build output
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# Test results
+test-results/
+TestResults/
+*.trx
+*.coverage
+
+# NuGet
+packages/
+*.nupkg
+.nuget/
+
+# OS
+.DS_Store
+Thumbs.db
