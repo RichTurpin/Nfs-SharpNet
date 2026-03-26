@@ -46,13 +46,16 @@ public sealed class NfsV3Server
             [NfsV3Procedures.Create]      = HandleCreateAsync,
             [NfsV3Procedures.MkDir]       = HandleMkDirAsync,
             [NfsV3Procedures.SymLink]     = HandleSymLinkAsync,
+            [NfsV3Procedures.MkNod]       = HandleMkNodAsync,
             [NfsV3Procedures.Remove]      = HandleRemoveAsync,
             [NfsV3Procedures.RmDir]       = HandleRmDirAsync,
+            [NfsV3Procedures.Link]        = HandleLinkAsync,
             [NfsV3Procedures.Rename]      = HandleRenameAsync,
             [NfsV3Procedures.ReadDir]     = HandleReadDirAsync,
             [NfsV3Procedures.ReadDirPlus] = HandleReadDirPlusAsync,
             [NfsV3Procedures.FsStat]      = HandleFsStatAsync,
             [NfsV3Procedures.FsInfo]      = HandleFsInfoAsync,
+            [NfsV3Procedures.PathConf]    = HandlePathConfAsync,
             [NfsV3Procedures.Commit]      = HandleCommitAsync,
         };
         rpcServer.RegisterProgram(Program, Version, procedures);
@@ -406,6 +409,59 @@ public sealed class NfsV3Server
         }
     }
 
+    private async Task HandleMkNodAsync(RpcCallContext ctx, XdrWriter w)
+    {
+        var parentHandle = NfsFileHandle.Read(ctx.ArgsReader);
+        var name         = ctx.ArgsReader.ReadString(255);
+        var type         = (NfsFileType)ctx.ArgsReader.ReadUInt32();
+
+        NfsSettableAttributes attrs;
+        uint rdevMajor = 0, rdevMinor = 0;
+
+        if (type == NfsFileType.CharDevice || type == NfsFileType.BlockDevice)
+        {
+            attrs     = NfsSettableAttributes.Read(ctx.ArgsReader);
+            rdevMajor = ctx.ArgsReader.ReadUInt32();
+            rdevMinor = ctx.ArgsReader.ReadUInt32();
+        }
+        else if (type == NfsFileType.Socket || type == NfsFileType.Fifo)
+        {
+            attrs = NfsSettableAttributes.Read(ctx.ArgsReader);
+        }
+        else
+        {
+            attrs = NfsSettableAttributes.Empty;
+        }
+
+        _logger.LogDebug("NFS v3 MKNOD from {Client}: name={Name} type={Type}",
+            ctx.ClientEndPoint, name, type);
+        try
+        {
+            var result = await _fs.MkNodAsync(parentHandle, name, type, attrs, rdevMajor, rdevMinor)
+                                  .ConfigureAwait(false);
+            w.WriteUInt32((uint)NfsStatus.Ok);
+            WriteOptionalHandle(w, result.Handle);
+            WriteOptionalAttrs(w, result.Attributes);
+            result.DirectoryWcc.Write(w);
+        }
+        catch (NfsException ex)
+        {
+            LogNfsError(nameof(HandleMkNodAsync), ctx, ex);
+            w.WriteUInt32((uint)ex.Status);
+            WriteOptionalHandle(w, null);
+            WriteOptionalAttrs(w, null);
+            WccData.Empty.Write(w);
+        }
+        catch (Exception ex)
+        {
+            LogUnexpected(nameof(HandleMkNodAsync), ctx, ex);
+            w.WriteUInt32((uint)NfsStatus.ServerFault);
+            WriteOptionalHandle(w, null);
+            WriteOptionalAttrs(w, null);
+            WccData.Empty.Write(w);
+        }
+    }
+
     private async Task HandleRemoveAsync(RpcCallContext ctx, XdrWriter w)
     {
         var dirHandle = NfsFileHandle.Read(ctx.ArgsReader);
@@ -454,6 +510,37 @@ public sealed class NfsV3Server
         {
             LogUnexpected(nameof(HandleRmDirAsync), ctx, ex);
             w.WriteUInt32((uint)NfsStatus.ServerFault);
+            WccData.Empty.Write(w);
+        }
+    }
+
+    private async Task HandleLinkAsync(RpcCallContext ctx, XdrWriter w)
+    {
+        var fileHandle   = NfsFileHandle.Read(ctx.ArgsReader);
+        var parentHandle = NfsFileHandle.Read(ctx.ArgsReader);
+        var linkName     = ctx.ArgsReader.ReadString(255);
+
+        _logger.LogDebug("NFS v3 LINK from {Client}: name={Name}", ctx.ClientEndPoint, linkName);
+        try
+        {
+            var (fileAttrs, parentWcc) = await _fs.LinkAsync(fileHandle, parentHandle, linkName)
+                                                   .ConfigureAwait(false);
+            w.WriteUInt32((uint)NfsStatus.Ok);
+            WriteOptionalAttrs(w, fileAttrs);
+            parentWcc.Write(w);
+        }
+        catch (NfsException ex)
+        {
+            LogNfsError(nameof(HandleLinkAsync), ctx, ex);
+            w.WriteUInt32((uint)ex.Status);
+            WriteOptionalAttrs(w, null);
+            WccData.Empty.Write(w);
+        }
+        catch (Exception ex)
+        {
+            LogUnexpected(nameof(HandleLinkAsync), ctx, ex);
+            w.WriteUInt32((uint)NfsStatus.ServerFault);
+            WriteOptionalAttrs(w, null);
             WccData.Empty.Write(w);
         }
     }
@@ -626,6 +713,35 @@ public sealed class NfsV3Server
         catch (Exception ex)
         {
             LogUnexpected(nameof(HandleFsInfoAsync), ctx, ex);
+            w.WriteUInt32((uint)NfsStatus.ServerFault);
+            WriteOptionalAttrs(w, null);
+        }
+    }
+
+    private async Task HandlePathConfAsync(RpcCallContext ctx, XdrWriter w)
+    {
+        var handle = NfsFileHandle.Read(ctx.ArgsReader);
+        try
+        {
+            var result = await _fs.GetPathConfAsync(handle).ConfigureAwait(false);
+            w.WriteUInt32((uint)NfsStatus.Ok);
+            WriteOptionalAttrs(w, result.Attributes);
+            w.WriteUInt32(result.LinkMax);
+            w.WriteUInt32(result.NameMax);
+            w.WriteBool(result.NoTrunc);
+            w.WriteBool(result.ChownRestricted);
+            w.WriteBool(result.CaseInsensitive);
+            w.WriteBool(result.CasePreserving);
+        }
+        catch (NfsException ex)
+        {
+            LogNfsError(nameof(HandlePathConfAsync), ctx, ex);
+            w.WriteUInt32((uint)ex.Status);
+            WriteOptionalAttrs(w, null);
+        }
+        catch (Exception ex)
+        {
+            LogUnexpected(nameof(HandlePathConfAsync), ctx, ex);
             w.WriteUInt32((uint)NfsStatus.ServerFault);
             WriteOptionalAttrs(w, null);
         }

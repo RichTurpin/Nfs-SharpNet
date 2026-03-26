@@ -85,6 +85,21 @@ public interface INfsFileSystemProvider
     Task<(NfsFileAttributes? Attrs, string Target)> ReadLinkAsync(NfsFileHandle handle,
         CancellationToken ct = default);
 
+    /// <summary>Creates a hard link named <paramref name="linkName"/> in <paramref name="parentHandle"/> pointing to <paramref name="fileHandle"/>.</summary>
+    Task<(NfsFileAttributes? FileAttrs, WccData ParentWcc)> LinkAsync(
+        NfsFileHandle fileHandle, NfsFileHandle parentHandle, string linkName,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Creates a special device node (block/char device, socket, or FIFO).
+    /// Implementations that do not support device creation should throw
+    /// <see cref="NfsException"/> with <see cref="NfsStatus.NotSupported"/>.
+    /// </summary>
+    Task<LookupDirResult> MkNodAsync(NfsFileHandle parentHandle, string name,
+        NfsFileType type, NfsSettableAttributes attrs,
+        uint rdevMajor = 0, uint rdevMinor = 0,
+        CancellationToken ct = default);
+
     // ── Removal & Rename ──────────────────────────────────────────────────────
 
     /// <summary>Removes a file (not a directory) from <paramref name="directoryHandle"/>.</summary>
@@ -121,6 +136,9 @@ public interface INfsFileSystemProvider
 
     /// <summary>Returns static file system capabilities and limits.</summary>
     Task<FsInfoResult> GetFsInfoAsync(NfsFileHandle handle, CancellationToken ct = default);
+
+    /// <summary>Returns POSIX pathconf(2) values for the filesystem containing <paramref name="handle"/>.</summary>
+    Task<PathConfResult> GetPathConfAsync(NfsFileHandle handle, CancellationToken ct = default);
 
     // ── Commit ────────────────────────────────────────────────────────────────
 

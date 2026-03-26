@@ -6,7 +6,7 @@ namespace NfsLibrary.Facades;
 
 /// <summary>
 /// Attribute queries and file-system info procedures:
-/// GETATTR, SETATTR, LOOKUP, ACCESS, READLINK, FSSTAT, FSINFO, COMMIT.
+/// GETATTR, SETATTR, LOOKUP, ACCESS, READLINK, FSSTAT, FSINFO, PATHCONF, COMMIT.
 /// </summary>
 public sealed partial class LocalFileSystemProvider
 {
@@ -168,6 +168,16 @@ public sealed partial class LocalFileSystemProvider
             TimeDelta:   new NfsTime(0, 1_000_000), // 1 ms resolution
             Properties:  (uint)(FsProperties.Link | FsProperties.SymbolicLink |
                                 FsProperties.HomogenousFs | FsProperties.CanSetTime)));
+
+    public Task<PathConfResult> GetPathConfAsync(NfsFileHandle handle, CancellationToken ct = default)
+        => Task.FromResult(new PathConfResult(
+            NfsStatus.Ok, null,
+            LinkMax:         32000,  // typical ext4 max hard links
+            NameMax:         255,    // NAME_MAX on Linux
+            NoTrunc:         true,   // names that exceed NameMax are rejected, not truncated
+            ChownRestricted: true,   // only root can chown
+            CaseInsensitive: false,  // Linux is case-sensitive
+            CasePreserving:  true)); // case is preserved
 
     public Task<(WccData Wcc, ulong Verifier)> CommitAsync(NfsFileHandle handle,
         ulong offset, uint count, CancellationToken ct = default)
